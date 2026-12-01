@@ -70,7 +70,7 @@ def prepare(raw: pd.DataFrame):
     return weekly, df
 
 
-def scan(name: str, yahoo: str, market: str, start="2020-01-01", end="2026-12-02"):
+def scan(name: str, yahoo: str, market: str, start="2020-01-01", end="2026-12-02", use_bw3: bool = True):
     raw = yf.download(yahoo, start="2015-01-01", end=end, progress=False, auto_adjust=True, threads=False)
     if raw is None or raw.empty:
         return [], f"{name}: no data"
@@ -81,11 +81,12 @@ def scan(name: str, yahoo: str, market: str, start="2020-01-01", end="2026-12-02
         & w["mfi10_up"]
         & (w["pb"] >= WEEKLY_PB_LO) & (w["pb"] <= WEEKLY_PB_HI)
         & w["pb_up"]
-        & (w["bw3"] <= BW3_MAX)
         & (w["m_pb"] <= MONTHLY_PB_MAX)
         & w["m_pb_up"]
         & (w["m_mfi6"] <= MONTHLY_MFI6_MAX)
     )
+    if use_bw3:
+        cond = cond & (w["bw3"] <= BW3_MAX)
     rows = []
     for wdate, wr in w[cond].iterrows():
         loc = weekly.index.get_loc(wdate)
