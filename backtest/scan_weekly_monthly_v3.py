@@ -70,7 +70,7 @@ def prepare(raw: pd.DataFrame):
     return weekly, df
 
 
-def scan(name: str, yahoo: str, market: str, start="2020-01-01", end="2026-12-02", use_bw3: bool = True):
+def scan(name: str, yahoo: str, market: str, start="2020-01-01", end="2026-12-02", use_bw3: bool = True, use_m_pb_up: bool = True):
     raw = yf.download(yahoo, start="2015-01-01", end=end, progress=False, auto_adjust=True, threads=False)
     if raw is None or raw.empty:
         return [], f"{name}: no data"
@@ -82,9 +82,10 @@ def scan(name: str, yahoo: str, market: str, start="2020-01-01", end="2026-12-02
         & (w["pb"] >= WEEKLY_PB_LO) & (w["pb"] <= WEEKLY_PB_HI)
         & w["pb_up"]
         & (w["m_pb"] <= MONTHLY_PB_MAX)
-        & w["m_pb_up"]
         & (w["m_mfi6"] <= MONTHLY_MFI6_MAX)
     )
+    if use_m_pb_up:
+        cond = cond & w["m_pb_up"]
     if use_bw3:
         cond = cond & (w["bw3"] <= BW3_MAX)
     rows = []
@@ -93,6 +94,8 @@ def scan(name: str, yahoo: str, market: str, start="2020-01-01", end="2026-12-02
         if loc + 1 >= len(weekly):
             continue
         w1 = weekly.index[loc + 1]
+        if w1 >= pd.Timestamp("2026-12-04"):
+            continue
         r1 = weekly.iloc[loc + 1]
         cur = float(wr["Close"])
         d1 = daily[(daily.index > wdate) & (daily.index <= w1)]
@@ -105,6 +108,8 @@ def scan(name: str, yahoo: str, market: str, start="2020-01-01", end="2026-12-02
             주_pb=round(float(wr["pb"]), 3), 주_bw3=round(float(wr["bw3"]), 3),
             월_pb=round(float(wr["m_pb"]), 3), 월_pb_up=bool(wr["m_pb_up"]), 월_mfi6=round(float(wr["m_mfi6"]), 1),
             다음주=str(w1.date()), 다음주종가=round(float(r1["Close"]), 0), 다음주고가=round(float(r1["High"]), 0),
+            다음주시가=round(float(d1["Open"].iloc[0]), 0),
+            시가수익pct=round((float(d1["Open"].iloc[0]) / cur - 1) * 100, 2),
             종가수익pct=round((float(r1["Close"]) / cur - 1) * 100, 2),
             고점수익pct=round((float(r1["High"]) / cur - 1) * 100, 2),
             종가상승=bool(float(r1["Close"]) > cur),
