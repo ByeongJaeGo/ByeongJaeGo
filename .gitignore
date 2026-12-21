@@ -8,3 +8,5 @@ out_top100_*.csv
 *.egg-info/
 .DS_Store
 .netlify/
+backtest/results/dec2026_hits_60m_yahoo_730d.csv
+
