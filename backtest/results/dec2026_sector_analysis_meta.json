@@ -1,0 +1,8 @@
+{
+  "n_stocks_loaded": 2677,
+  "n_industries": 67,
+  "complete_universe_rows": 8031,
+  "dec_close_ge10": 848,
+  "dec_condition_hits": 92,
+  "hist_hits": 2125
+}
