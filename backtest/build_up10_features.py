@@ -108,7 +108,7 @@ def stock_features(code: str):
 
     cond = (
         (w.index >= START) & (w.index <= LAST_SIGNAL)
-        & (wb3_d <= 10) & (w["mfi6"] <= 45) & (w["mfi10"] < 50) & (w["mfi10"] > w["mfi10"].shift(1))
+        & (wb3_d <= 10) & (w["mfi6"] <= 45) & (w["mfi10"] > w["mfi10"].shift(1))
         & (w["pb"] >= 0.15) & (w["pb"] <= 0.30) & (w["pb"] > w["pb"].shift(1)) & (w["bw3"] <= 15)
         & (mm["pb"] <= 0.45) & (mm["pb"] > m_prev_pb) & (mm["mfi6"] <= 40)
     )
