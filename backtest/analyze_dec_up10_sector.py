@@ -113,7 +113,6 @@ def condition_flags(daily_row, weekly_row, month_row) -> dict:
         "주_mfi6_ok": bool(pd.notna(weekly_row["mfi6"]) and weekly_row["mfi6"] <= WEEKLY_MFI6_MAX),
         "주_mfi10_ok": bool(
             pd.notna(weekly_row["mfi10"])
-            and weekly_row["mfi10"] < WEEKLY_MFI10_MAX
             and bool(weekly_row["mfi10_up"])
         ),
         "주_pb_ok": bool(
