@@ -67,6 +67,49 @@ def bars(d: pd.DataFrame, rule: str) -> pd.DataFrame:
     return d.resample(rule).agg(AGG).dropna(how="any")
 
 
+def month_to_date(d: pd.DataFrame, monthly: pd.DataFrame, weeks: pd.DatetimeIndex):
+    """Monthly indicators on the in-progress month bar as of each signal week."""
+    rows = []
+    cache = {}
+    for wk in weeks:
+        if wk < START - pd.Timedelta(days=7) or wk > LAST_SIGNAL:
+            rows.append(None)
+            continue
+        day = d.index[d.index <= wk]
+        if len(day) == 0:
+            rows.append(None)
+            continue
+        day = day[-1]
+        start = day.to_period("M").to_timestamp()
+        prior = monthly[monthly.index < start]
+        cur = d.loc[start:day]
+        if len(prior) < 2 or cur.empty:
+            rows.append(None)
+            continue
+        bar = pd.DataFrame(
+            {"Open": [cur.Open.iloc[0]], "High": [cur.High.max()], "Low": [cur.Low.min()],
+             "Close": [cur.Close.iloc[-1]], "Volume": [cur.Volume.sum()]},
+            index=[day],
+        )
+        hist = pd.concat([prior[["Open", "High", "Low", "Close", "Volume"]], bar])
+        feat = tf_core(hist)
+        rows.append({
+            "pb": feat.pb.iloc[-1], "pb_prev": feat.pb.iloc[-2], "pb_prev2": feat.pb.iloc[-3] if len(feat) >= 3 else np.nan,
+            "mfi6": feat.mfi6.iloc[-1], "mfi6_prev": feat.mfi6.iloc[-2], "mfi10": feat.mfi10.iloc[-1],
+            "bw20": feat.bw20.iloc[-1], "bw3": feat.bw3.iloc[-1],
+            "ret": (feat.Close.iloc[-1] / feat.Close.iloc[-2] - 1) * 100,
+            "Close": feat.Close.iloc[-1], "Open": hist.Open.iloc[-1], "High": hist.High.iloc[-1], "Low": hist.Low.iloc[-1],
+        })
+    F = pd.DataFrame([r if r else {} for r in rows], index=weeks)
+    mm = F.rename(columns={})
+    mm = pd.DataFrame({
+        "pb": F.get("pb"), "mfi6": F.get("mfi6"), "mfi10": F.get("mfi10"),
+        "bw20": F.get("bw20"), "bw3": F.get("bw3"),
+        "Close": F.get("Close"), "Open": F.get("Open"), "High": F.get("High"), "Low": F.get("Low"),
+    }, index=weeks)
+    return mm, F.get("pb_prev"), F.get("pb_prev2"), F.get("mfi6_prev"), F.get("ret")
+
+
 def tf_core(x: pd.DataFrame) -> pd.DataFrame:
     x = x.copy()
     c = x["Close"]
@@ -92,14 +135,8 @@ def stock_features(code: str):
     if len(w) < 30 or len(m) < 22:
         return None
 
-    # previous confirmed month
-    mpos = m.index.searchsorted(w.index.to_period("M").to_timestamp(), side="left") - 1
-    mm = m.iloc[np.clip(mpos, 0, None)].set_axis(w.index)
-    mm[mpos < 0] = np.nan
-    m_prev_pb = m["pb"].shift(1).iloc[np.clip(mpos, 0, None)].set_axis(w.index)
-    m_prev2_pb = m["pb"].shift(2).iloc[np.clip(mpos, 0, None)].set_axis(w.index)
-    m_prev_mfi = m["mfi6"].shift(1).iloc[np.clip(mpos, 0, None)].set_axis(w.index)
-    m_ret = (m["Close"].pct_change() * 100).iloc[np.clip(mpos, 0, None)].set_axis(w.index)
+    # month-to-date monthly bar as of each signal week, compared with the prior month
+    mm, m_prev_pb, m_prev2_pb, m_prev_mfi, m_ret = month_to_date(d, m, w.index)
 
     dpos = d.index.searchsorted(w.index, side="right") - 1
     c = d["Close"]
