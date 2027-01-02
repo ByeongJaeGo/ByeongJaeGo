@@ -2,7 +2,7 @@
 """Scan the user's current rules and record outcomes over the next five sessions.
 
 Weekly MFI(10) only needs to rise. Monthly %b and MFI(6) use the in-progress
-monthly bar as of the signal day.
+monthly bar as of the signal day. Daily BW(3) <= 20, weekly BW(20) >= 55.
 """
 import sys
 from multiprocessing import Pool
@@ -45,6 +45,7 @@ def scan(code):
     if len(w) < 30 or len(m) < 22:
         return []
     wpb, wm6, wm10, wb3 = pb(w.Close).values, mfi(w, 6).values, mfi(w, 10).values, bw(w.Close, 3).values
+    wb20 = bw(w.Close, 20).values
     mpb = pb(m.Close).values
     dc, dh, dl, dv = (d[k].values.astype(float) for k in ("Close", "High", "Low", "Volume"))
     db3 = bw(d.Close, 3).values
@@ -59,7 +60,7 @@ def scan(code):
         if wk < START or wk > END or (w.index[i + 1] - wk).days != 7:
             continue
         p = dpos[i]
-        if p < 130 or not (db3[p] <= 10 and wm6[i] <= 45 and wm10[i] > wm10[i - 1]
+        if p < 130 or not (db3[p] <= 20 and wb20[i] >= 55 and wm6[i] <= 45 and wm10[i] > wm10[i - 1]
                            and 0.15 <= wpb[i] <= 0.30 and wpb[i] > wpb[i - 1] and wb3[i] <= 15):
             continue
         if (dv[p - 19:p + 2] <= 0).any():
